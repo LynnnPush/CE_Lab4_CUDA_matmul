@@ -1,0 +1,11 @@
+make: Nothing to be done for 'default'.
+
+Setting up the problem...47.665001 ms
+    Matrix size: 2048 x 2048
+Baseline CPU matrix multiplication...23425.021484 ms
+Allocating device variables...150.104996 ms
+Copying data from host to device...2.653000 ms
+Launching kernel...0.926000 ms
+Copying data from device to host...42.748001 ms
+Verifying results...TEST PASSED
+
