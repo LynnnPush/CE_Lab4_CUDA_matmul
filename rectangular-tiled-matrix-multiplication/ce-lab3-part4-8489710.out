@@ -1,0 +1,12 @@
+make: Nothing to be done for 'default'.
+
+Setting up the problem...12.107000 ms
+    A: 1000 x 1000
+    B: 1000 x 1000
+    C: 1000 x 1000
+Allocating device variables...135.186996 ms
+Copying data from host to device...0.773000 ms
+Launching kernel...49.341000 ms
+Copying data from device to host...4.312000 ms
+Verifying results...TEST PASSED
+

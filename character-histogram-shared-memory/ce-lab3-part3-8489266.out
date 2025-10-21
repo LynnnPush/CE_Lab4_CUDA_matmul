@@ -1,0 +1,16 @@
+make: Nothing to be done for 'default'.
+
+Setting up the problem...0.859000 ms
+Allocating device variables...116.779999 ms
+Copying data from host to device...0.468000 ms
+Launching kernel...2.082000 ms
+Copying results from device to host...0.398000 ms
+bins[a-d] = 500000
+bins[e-h] = 500000
+bins[i-l] = 600000
+bins[m-p] = 1000000
+bins[q-t] = 1000000
+bins[u-x] = 100000
+bins[y-z] = 100000
+Verifying results...TEST PASSED
+

@@ -11,4 +11,4 @@
 
 module load cuda/12.5
 make
-srun ./matmult 2048
+srun ./matmult 512

@@ -5,8 +5,39 @@
 
 __global__ void matrix_multiply_tiled(float* A, float* B, float* C, int matArow, int matAcol, int matBcol){
 
-/* Add your tiled kernel code here */
+    /* Add your tiled kernel code here */
+    __shared__ float tile_A[TILE_SIZE][TILE_SIZE];
+    __shared__ float tile_B[TILE_SIZE][TILE_SIZE];
 
+    int row = blockIdx.y * TILE_SIZE + threadIdx.y;
+    int col = blockIdx.x * TILE_SIZE + threadIdx.x;
+    float value = 0.0f;
+
+    for (int t = 0; t < (matAcol + TILE_SIZE - 1) / TILE_SIZE; t++){
+        // Load tiles into shared memory
+        if (t * TILE_SIZE + threadIdx.x < matAcol && row < matArow)
+            tile_A[threadIdx.y][threadIdx.x] = A[row * matAcol + t * TILE_SIZE + threadIdx.x];
+        else
+            tile_A[threadIdx.y][threadIdx.x] = 0.0f;
+
+        if (t * TILE_SIZE + threadIdx.y < matAcol && col < matBcol)
+            tile_B[threadIdx.y][threadIdx.x] = B[(t * TILE_SIZE + threadIdx.y) * matBcol + col];
+        else
+            tile_B[threadIdx.y][threadIdx.x] = 0.0f;
+
+        __syncthreads();
+
+        // Compute partial product
+        for (int k = 0; k < TILE_SIZE; k++){
+            value += tile_A[threadIdx.y][k] * tile_B[k][threadIdx.x];
+        }
+
+        __syncthreads();
+    }
+    
+    if (col < matBcol && row < matArow){
+        C[row * matBcol + col] = value;
+    }
 
 }
 
@@ -80,6 +111,24 @@ int main(int argc, char **argv){
 
     /* Add your code here to allocate device memory
         Do not forget to check for errors */
+    
+    cuda_ret = cudaMalloc(&A_d, sizeof(float) * A_size);
+    if (cuda_ret != cudaSuccess) {
+        fprintf(stderr, "CUDA malloc failed for A_d: %s\n", cudaGetErrorString(cuda_ret));
+        exit(EXIT_FAILURE);
+    }
+
+    cuda_ret = cudaMalloc(&B_d, sizeof(float) * B_size);
+    if (cuda_ret != cudaSuccess) {
+        fprintf(stderr, "CUDA malloc failed for B_d: %s\n", cudaGetErrorString(cuda_ret));
+        exit(EXIT_FAILURE);
+    }
+
+    cuda_ret = cudaMalloc(&C_d, sizeof(float) * C_size);
+    if (cuda_ret != cudaSuccess) {
+        fprintf(stderr, "CUDA malloc failed for C_d: %s\n", cudaGetErrorString(cuda_ret));
+        exit(EXIT_FAILURE);
+    }
 
 
     stopTime(&timer);
@@ -93,7 +142,17 @@ int main(int argc, char **argv){
 
     /* Add your code here to copy host variables to device
         Do not forget to check for errors */
+    cuda_ret = cudaMemcpy(A_d, A_h, sizeof(float) * A_size, cudaMemcpyHostToDevice);
+    if (cuda_ret != cudaSuccess) {
+        fprintf(stderr, "CUDA memcpy failed for A_d: %s\n", cudaGetErrorString(cuda_ret));
+        exit(EXIT_FAILURE);
+    }
 
+    cuda_ret = cudaMemcpy(B_d, B_h, sizeof(float) * B_size, cudaMemcpyHostToDevice);
+    if (cuda_ret != cudaSuccess) {
+        fprintf(stderr, "CUDA memcpy failed for B_d: %s\n", cudaGetErrorString(cuda_ret));
+        exit(EXIT_FAILURE);
+    }
 
     stopTime(&timer);
     printf("%f ms\n", elapsedTime(timer));
@@ -106,6 +165,15 @@ int main(int argc, char **argv){
 
     /* Add your code here to set size and call your kernel
         Do not forget to check for errors */
+    
+    dim_block = dim3(TILE_SIZE, TILE_SIZE); // Set block dim as tile dim, square shape.
+    dim_grid = dim3((matBcol + TILE_SIZE - 1) / TILE_SIZE, (matArow + TILE_SIZE - 1) / TILE_SIZE); // Grid dim to cover the whole output matrix, shape depends on output matrix size.
+    matrix_multiply_tiled<<<dim_grid, dim_block>>>(A_d, B_d, C_d, matArow, matAcol, matBcol);
+    cuda_ret = cudaGetLastError();
+    if (cuda_ret != cudaSuccess) {
+        fprintf(stderr, "CUDA kernel launch failed: %s\n", cudaGetErrorString(cuda_ret));
+        exit(EXIT_FAILURE);
+    }
 
 
     stopTime(&timer);
@@ -119,7 +187,11 @@ int main(int argc, char **argv){
 
     /* Add your code here to copy devide variables back to host
         Do not forget to check for errors */
-
+    cuda_ret = cudaMemcpy(C_h, C_d, sizeof(float) * C_size, cudaMemcpyDeviceToHost);
+    if (cuda_ret != cudaSuccess) {
+        fprintf(stderr, "CUDA memcpy failed for C_h: %s\n", cudaGetErrorString(cuda_ret));
+        exit(EXIT_FAILURE);
+    }
 
     stopTime(&timer);
     printf("%f ms\n", elapsedTime(timer));
@@ -127,14 +199,16 @@ int main(int argc, char **argv){
     // Free device memory ----------------------------------------------------
 
     /* Add here your code to free device memory if you did not use CudaMallocManaged */    
-    
+    cudaFree(A_d);
+    cudaFree(B_d);
+    cudaFree(C_d);
 
     // Verify correctness -----------------------------------------------------
 
     /* Uncommend the next lines to check with the CPU if your multiplication is working for small matrices */
-    // printf("Verifying results...");
-    // fflush(stdout);
-    // verify(A_h, B_h, C_h, matArow, matAcol, matBcol);
+    printf("Verifying results...");
+    fflush(stdout);
+    verify(A_h, B_h, C_h, matArow, matAcol, matBcol);
 
     // Free host memory ------------------------------------------------------------
 
